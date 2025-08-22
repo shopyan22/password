@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Password Generator</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: "Segoe UI", Arial, sans-serif;
+      background: #111;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      color: #fff;
+    }
+    .card {
+      background: #0f1c2e;
+      padding: 30px;
+      border-radius: 12px;
+      max-width: 500px;
+      width: 100%;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.6);
+      position: relative;
+    }
+    h1 {
+      font-size: 28px;
+      margin: 0 0 10px;
+      font-weight: 700;
+    }
+    h1 span { color: #00e676; }
+    p { margin: 0 0 25px; color: #aaa; font-size: 14px; }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 25px;
+    }
+    .btn {
+      background: #00e676;
+      border: none;
+      padding: 12px 20px;
+      font-size: 15px;
+      font-weight: 600;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: 0.3s;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .btn:hover { background: #00c853; }
+
+    .length-control {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+    }
+    .length-control button {
+      background: #222; border: none; color: #00e676;
+      padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 16px;
+    }
+    .length-control span {
+      background: #222; padding: 6px 12px; border-radius: 6px;
+      font-weight: bold; font-size: 15px;
+    }
+
+    .passwords {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .password-box {
+      background: #1e2a3a;
+      padding: 10px 12px;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      font-family: monospace;
+      font-weight: bold;
+      font-size: 14px;
+      color: #00e676;
+      cursor: pointer;
+      transition: background .3s;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .password-box:hover { background: #263445; }
+
+    /* Toast bar penuh bawah layar */
+    .toast {
+      position: fixed;
+      left: 0; right: 0;
+      bottom: 0;
+      transform: translateY(100%);
+      background: #00e676;
+      color: #0b0f10;
+      text-align: center;
+      padding: 12px 16px;
+      font-weight: 600;
+      transition: transform .35s ease;
+      box-shadow: 0 -6px 18px rgba(0,0,0,.25);
+    }
+    .toast.show { transform: translateY(0); }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Generate a <span>random password</span></h1>
+    <p>Never use an insecure password again.</p>
+
+    <div class="controls">
+      <button class="btn" id="gen-btn">⚡ Generate passwords</button>
+      <div class="length-control">
+        <span id="length-label">12</span>
+        <button data-delta="-1">-</button>
+        <button data-delta="1">+</button>
+      </div>
+    </div>
+
+    <div class="passwords" id="passwords"></div>
+  </div>
+
+  <div class="toast" id="toast">Password copied to clipboard</div>
+
+  <script>
+    let length = 12;
+    const upper = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    const lower = "abcdefghijklmnopqrstuvwxyz";
+    const numbers = "0123456789";
+    const allChars = upper + lower + numbers;
+
+    // --- Utils ---
+    function randFrom(str) { return str[Math.floor(Math.random() * str.length)]; }
+
+    function generatePassword() {
+      // pastikan minimal mengandung tiap kategori
+      const must = [randFrom(upper), randFrom(lower), randFrom(numbers)];
+      let rest = "";
+      for (let i = must.length; i < length; i++) rest += randFrom(allChars);
+      // shuffle
+      const arr = (must.join("") + rest).split("");
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr.join("");
+    }
+
+    function renderPasswords() {
+      const wrap = document.getElementById("passwords");
+      wrap.innerHTML = "";
+      for (let i = 0; i < 4; i++) {
+        const div = document.createElement("div");
+        div.className = "password-box";
+        div.textContent = generatePassword();
+        wrap.appendChild(div);
+      }
+    }
+
+    // Robust copy: Clipboard API (secure) → fallback textarea (non-secure/file://)
+    async function copyToClipboard(text) {
+      if (navigator.clipboard && window.isSecureContext) {
+        try {
+          await navigator.clipboard.writeText(text);
+          return true;
+        } catch (_) {}
+      }
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.left = "-9999px";
+      document.body.appendChild(ta);
+      ta.select();
+      ta.setSelectionRange(0, ta.value.length);
+      let ok = false;
+      try { ok = document.execCommand("copy"); } catch (_) { ok = false; }
+      document.body.removeChild(ta);
+      return ok;
+    }
+
+    function showToast(msg = "Password copied to clipboard") {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => t.classList.remove("show"), 1400);
+    }
+
+    // Events
+    document.getElementById("gen-btn").addEventListener("click", renderPasswords);
+
+    document.querySelector(".length-control").addEventListener("click", (e) => {
+      const delta = Number(e.target.getAttribute("data-delta"));
+      if (!delta) return;
+      length = Math.min(20, Math.max(8, length + delta));
+      document.getElementById("length-label").textContent = length;
+    });
+
+    // Delegasi klik untuk semua .password-box (termasuk yang baru dirender)
+    document.getElementById("passwords").addEventListener("click", async (e) => {
+      const box = e.target.closest(".password-box");
+      if (!box) return;
+      const txt = box.textContent.trim();
+      const ok = await copyToClipboard(txt);
+      showToast(ok ? "Password copied to clipboard" : "Gagal menyalin. Salin manual.");
+    });
+
+    // auto-generate saat halaman dibuka
+    renderPasswords();
+  </script>
+</body>
+</html>
